@@ -52,9 +52,43 @@ def wake(mac):
             s.sendto(packet, ("255.255.255.255", 9))
 
 
+def unsigned(manifest):
+    """The library's list of permissions without its signature. Newer firmware refuses that signature ("403 Pairing
+    rejected: blacklisted certificate detected") before it shows a request. Without it, the person's Accept grants the
+    permissions, so those that stood in the signed part have to move to the ordinary list."""
+    rest = {k: v for k, v in manifest.items() if k not in ("signed", "signatures")}
+    signed = manifest.get("signed", {}).get("permissions", [])
+    return {**rest, "permissions": list(dict.fromkeys([*manifest["permissions"], *signed]))}
+
+
 async def real_client(ip, key_file):
     from bscpylgtv import WebOsClient
-    return await WebOsClient.create(ip, key_file_path=str(key_file), states=[], connect_retry_attempts=2)
+    client = await WebOsClient.create(ip, key_file_path=str(key_file), states=[], connect_retry_attempts=2)
+    if await client.storage.get_key(_unsigned_mark(ip)):
+        client.manifest = unsigned(client.manifest)
+    return client
+
+
+def _unsigned_mark(ip):
+    return f"{ip} unsigned"
+
+
+async def connect_new(client, ip):
+    """Connects for pairing: with the signature first, as the library does, and without it when that fails. The library
+    does not say why the TV refused, so a person who declines sees the request a second time. Which way worked is kept
+    next to the key, so that the TV gets the same list of permissions on every later connection."""
+    may_retry = not client.is_registered() and "signed" in client.manifest
+    try:
+        await client.connect()
+    except Exception as e:
+        if type(e).__name__ != "PyLGTVPairException" or not may_retry:
+            raise
+        await client.disconnect()  # the first connection may still be closing; a new one would get its error again
+        client.manifest = unsigned(client.manifest)
+        await client.connect()
+    # Not only after a refusal in this call: the TV may have been busy in between, and then this is the next call.
+    if "signed" not in client.manifest:
+        await client.storage.set_key(_unsigned_mark(ip), True)
 
 
 class TV:
@@ -176,8 +210,14 @@ class TV:
 
     @staticmethod
     async def _about(client):
-        """The model and firmware. Some TVs do not let a paired program read the model."""
-        software = await client.get_software_info()
+        """The model and firmware. Some TVs do not let a paired program read one or the other. Only that refusal counts
+        for the firmware: after another error App asks again."""
+        try:
+            software = await client.get_software_info()
+        except Exception as e:
+            if type(e).__name__ != "PyLGTVCmdError" or "insufficient permissions" not in str(e):
+                raise
+            software = {}
         try:
             model = (await client.get_system_info()).get("modelName")
         except Exception as e:
@@ -186,7 +226,7 @@ class TV:
             model = None
         return {"model": model or software.get("product_name") or "LG TV", "modelName": model,
                 "board": software.get("model_name"),
-                "firmware": f'{software.get("major_ver")}.{software.get("minor_ver")}'}
+                "firmware": f'{software["major_ver"]}.{software.get("minor_ver")}' if "major_ver" in software else None}
 
     async def _state(self, client):
         power = (await client.get_power_state()).get("state")

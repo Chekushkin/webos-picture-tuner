@@ -7,7 +7,8 @@ import unittest
 from unittest import mock
 
 from tuner import config, setup
-from tuner.fake_tv import FakeClient, fake_tv
+from tuner.fake_tv import FakeClient, TryAgainLater, fake_tv
+from tuner.tv import real_client
 
 
 class SetupTest(unittest.TestCase):
@@ -40,6 +41,53 @@ class SetupTest(unittest.TestCase):
             code, text = self.go()
         self.assertEqual(code, 2)
         self.assertIn("standby or busy", text)
+
+    def pair_when_busy_after_the_refusal(self, accepts):
+        """The TV refuses the signature, is busy once, and then shows the request. Returns what was sent to it and
+        the client of the next start."""
+        class PyLGTVPairException(Exception):
+            pass
+        sent = []
+
+        async def go():
+            key_file = config.data_dir() / "keys.sqlite"
+            client = await real_client("192.0.2.7", key_file)
+
+            async def connect():
+                sent.append("signed" if "signed" in client.manifest else "unsigned")
+                if len(sent) == 2:
+                    raise TryAgainLater("received 1008 (policy violation) Try Again Later (EWS)")
+                if sent[-1] == "signed" or not accepts:
+                    raise PyLGTVPairException("Unable to pair")
+                client.client_key = "key"
+                await client.storage.set_key("192.0.2.7", "key")
+
+            async def make(ip, key_file):
+                return client
+
+            async def about(client):
+                return {"model": "DEMO"}
+            client.connect = connect
+            with mock.patch.object(setup, "BUSY_PAUSE", 0), mock.patch.object(setup.TV, "_about", about), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                try:
+                    await setup.pair("192.0.2.7", key_file, make)
+                except PyLGTVPairException:
+                    pass
+            return await real_client("192.0.2.7", key_file)
+        return sent, asyncio.run(go())
+
+    def test_busy_between_the_refusal_and_the_request(self):
+        sent, later = self.pair_when_busy_after_the_refusal(accepts=True)
+        self.assertEqual(sent, ["signed", "unsigned", "unsigned"])
+        self.assertTrue(later.is_registered())
+        self.assertNotIn("signed", later.manifest)
+
+    def test_declined_after_a_busy_tv_is_not_asked_again(self):
+        sent, later = self.pair_when_busy_after_the_refusal(accepts=False)
+        self.assertEqual(sent, ["signed", "unsigned", "unsigned"])
+        self.assertFalse(later.is_registered())
+        self.assertIn("signed", later.manifest)
 
     def test_finds_pairs_and_saves(self):
         self.client.paired = False

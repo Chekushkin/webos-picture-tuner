@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from . import config
-from .tv import TV, TV_PORT, NotPaired, Offline, closed_by_tv, port_open, real_client
+from .tv import TV, TV_PORT, NotPaired, Offline, closed_by_tv, connect_new, port_open, real_client
 
 SEARCH = "\r\n".join(["M-SEARCH * HTTP/1.1", "HOST: 239.255.255.250:1900", 'MAN: "ssdp:discover"', "MX: 2",
                       "ST: urn:lge-com:service:webos-second-screen:1", "", ""]).encode()
@@ -112,7 +112,7 @@ async def pair(ip, key_file, make_client=real_client):
         print(f"\n>>> Look at the TV and press ACCEPT with the remote. Waiting {PAIR_SECONDS} seconds.\n", flush=True)
     for attempt in range(BUSY_RETRIES + 1):
         try:
-            await asyncio.wait_for(client.connect(), PAIR_SECONDS)
+            await asyncio.wait_for(connect_new(client, ip), PAIR_SECONDS)
             break
         except Exception as e:
             if not closed_by_tv(e):
@@ -213,7 +213,7 @@ def check_one(one, tv):
         took = time.monotonic() - started
         info = tv.about()
         picture = state.get("picture") or {}
-        print(f"TV:       {info['model']}, firmware {info['firmware']}\n"
+        print(f"TV:       {info['model']}, firmware {info['firmware'] or 'unknown'}\n"
               f"picture:  {len(picture)} settings read in {took:.1f} s, mode {picture.get('pictureMode')}")
         if state.get("error"):
             print("problem:  " + state["error"])

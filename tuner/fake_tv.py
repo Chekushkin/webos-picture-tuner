@@ -40,6 +40,7 @@ class FakeClient:
         self.hang = self.fail_next = False
         self.connects = self.busy = 0  # busy: how many times to close the connection at once, as in standby
         self.board = board
+        self.manifest = {"signed": {}}
 
     def slot(self):
         return self.values.setdefault((self.current, self.mode), copy.copy(FACTORY))

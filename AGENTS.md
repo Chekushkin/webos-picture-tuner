@@ -46,6 +46,9 @@ Do not:
   tests. Each value must come from a source the file names. Do not add a value from memory.
 - `identify` in `tuner/recommend.py` works out the model. Most TVs only tell the name of their board, which gives the
   year: a guess, shown as one until the person chooses.
+- Newer firmware answers bscpylgtv's signature with "403 Pairing rejected: blacklisted certificate detected" and shows no
+  request. Pairing then tries again without it (`connect_new` in `tuner/tv.py`) and keeps a mark next to the key. A TV paired without it may refuse to tell its firmware
+  version (401); the model and all settings still work (seen on a G3).
 - A TV closes new connections for a while (code 1008, "Try Again Later") when it is in standby or gets many of them. Retry
   rarely, with long pauses.
 - TruMotion is written with `current_app`. On a C2 with HDR10 on HDMI 1 that write reached every HDR mode; with SDR on

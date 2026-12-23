@@ -85,6 +85,7 @@ class IdentifyTest(unittest.TestCase):
             ("OLED55CXPUA", None, ("CX", True)),
             ("OLED42LX3Q6LA", None, ("Flex", True)),
             ("OLED65C6P", "HE_DTV_W16O_AFABABAA", (None, False)),   # a C6 of 2016
+            ("OLED65C6P", None, ("C6", False)),                      # of 2016 or 2026
             ("OLED65C6PUA", "HE_DTV_W26G_AFABATAA", ("C6", True)),
             (None, "HE_DTV_W22O_AFABATAA", ("C2", False)),
             (None, "HE_DTV_W24G_AFABATAA", ("C4", False)),

@@ -56,6 +56,9 @@ def load_profiles(path=PROFILES):
     return profiles
 
 
+SOLD_IN_2016 = ("B6", "C6", "G6")  # names of 2026 that LG had used before
+
+
 def identify(profiles, about):
     """(model, sure) from what the TV says of itself, or (None, False).
 
@@ -67,9 +70,10 @@ def identify(profiles, about):
     year = 2000 + int(board[1]) if board else None
     exact = re.match(r"OLED\d\d(LX|[A-Z][0-9X])", (about.get("modelName") or "").upper())
     if exact:
-        # The letters came round again: a C6 was also sold in 2016, long before this list starts.
+        # The letters came round again: a C6 was also sold in 2016, long before this list starts. Without the year from
+        # the board it could be either, so it is a guess.
         found = next((k for k, p in profiles.items() if p["code"] == exact[1] and year in (None, p["year"])), None)
-        return found, bool(found)
+        return found, bool(found) and (year is not None or exact[1] not in SOLD_IN_2016)
     series = board and {"O": "G" if year >= 2024 else "C", "G": "C"}.get(board[2])
     if series:
         return next((k for k, p in profiles.items() if p["year"] == year and k.startswith(series)), None), False
