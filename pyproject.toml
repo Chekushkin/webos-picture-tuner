@@ -1,6 +1,6 @@
 [project]
 name = "webos-picture-tuner"
-version = "0.2.0"
+version = "0.2.1"
 description = "A small home-network web page for the picture settings of LG webOS TVs"
 readme = "README.md"
 license = { text = "MIT" }
