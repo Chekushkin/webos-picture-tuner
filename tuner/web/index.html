@@ -124,11 +124,13 @@ const LINKS = {
 const a = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
 
 /** Names of the picture modes. HDR and Dolby Vision have their own modes with the same names in the TV's menu:
- *  "hdrGame" and "dolbyHdrGame" are called as "game", "hdrStandard" as "normal". */
+ *  "hdrGame" and "dolbyHdrGame" are called as "game", "hdrStandard" as "normal". Dolby Vision has one mode for Cinema and
+ *  FILMMAKER MODE, "dolbyHdrCinema": newer firmware renamed it in the menu (seen on a C2, 33.22.85), so it shows both. */
 function modeNames(names) {
   const all = { ...names };
   for (const prefix of ['hdr', 'dolbyHdr'])
     for (const [k, v] of Object.entries({ ...names, standard: names.normal })) all[prefix + k[0].toUpperCase() + k.slice(1)] = v;
+  all.dolbyHdrCinema = `${names.filmMaker} (${names.cinema})`;
   return all;
 }
 
